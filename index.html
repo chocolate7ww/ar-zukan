@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>缶バッジ ARコレクション図鑑</title>
+<style>
+  body { font-family: sans-serif; background: #f8f9fa; margin: 0; padding: 15px; text-align: center; }
+  h2 { font-size: 18px; color: #333; margin-bottom: 15px; }
+  .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; max-width: 500px; margin: auto; }
+  .card { background: white; border-radius: 12px; padding: 15px; box-shadow: 0 2px 6px rgba(0,0,0,0.1); }
+  .badge-img { width: 110px; height: 110px; object-fit: contain; transition: 0.3s; }
+  .locked { filter: grayscale(100%) brightness(60%) opacity(0.5); }
+  .title { font-weight: bold; margin: 10px 0; font-size: 14px; color: #333; }
+  .btn { display: block; width: 100%; padding: 10px 0; border: none; border-radius: 6px; font-weight: bold; font-size: 13px; cursor: pointer; margin-top: 6px; }
+  .btn-unlock { background: #e0e0e0; color: #333; }
+  .btn-ar { background: #007bff; color: white; display: none; }
+  .unlocked .btn-unlock { background: #28a745; color: white; }
+  .unlocked .btn-ar { display: block; }
+
+  #ar-screen { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: black; z-index: 9999; overflow: hidden; }
+  #camera-feed { width: 100%; height: 100%; object-fit: cover; }
+  #ar-badge { position: absolute; top: 35%; left: 35%; width: 130px; height: 130px; touch-action: none; filter: drop-shadow(0 10px 15px rgba(0,0,0,0.5)); }
+  #ar-controls { position: absolute; bottom: 25px; left: 0; width: 100%; display: flex; justify-content: center; gap: 15px; }
+  .ar-btn { background: rgba(255,255,255,0.9); border: none; padding: 12px 20px; border-radius: 25px; font-weight: bold; font-size: 14px; }
+</style>
+</head>
+<body>
+
+<h2>缶バッジ ARコレクション図鑑</h2>
+<div class="grid" id="badge-list"></div>
+
+<div id="ar-screen">
+  <video id="camera-feed" autoplay playsinline></video>
+  <img id="ar-badge" src="">
+  <div id="ar-controls">
+    <button class="ar-btn" onclick="changeSize(0.8)">小さく</button>
+    <button class="ar-btn" onclick="changeSize(1.2)">大きく</button>
+    <button class="ar-btn" style="background:#ff4444;color:white;" onclick="closeAR()">閉じる</button>
+  </div>
+</div>
+
+<script>
+const badges = [
+  { id: 1, name: "No.01 コマ1", img: "https://ibb.co" },
+  { id: 2, name: "No.02 コマ2", img: "https://ibb.co" }
+];
+
+let unlockedIds = JSON.parse(localStorage.getItem('my_badges') || '[]');
+let currentScale = 1;
+
+function render() {
+  const list = document.getElementById('badge-list');
+  list.innerHTML = '';
+  badges.forEach(b => {
+    const isUnlocked = unlockedIds.includes(b.id);
+    const card = document.createElement('div');
+    card.className = 'card ' + (isUnlocked ? 'unlocked' : '');
+    card.innerHTML = `
+      <img src="${b.img}" class="badge-img ${isUnlocked ? '' : 'locked'}">
+      <div class="title">${isUnlocked ? b.name : '？？？ (未所持)'}</div>
+      <button class="btn btn-unlock" onclick="toggleUnlock(${b.id})">
+        ${isUnlocked ? '✓ 所持済み' : '入手した！'}
+      </button>
+      <button class="btn btn-ar" onclick="openAR('${b.img}')">📷 ARで表示</button>
+    `;
+    list.appendChild(card);
+  });
+}
+
+function toggleUnlock(id) {
+  if (unlockedIds.includes(id)) {
+    unlockedIds = unlockedIds.filter(i => i !== id);
+  } else {
+    unlockedIds.push(id);
+  }
+  localStorage.setItem('my_badges', JSON.stringify(unlockedIds));
+  render();
+}
+
+async function openAR(imgUrl) {
+  const screen = document.getElementById('ar-screen');
+  const video = document.getElementById('camera-feed');
+  const badge = document.getElementById('ar-badge');
+  badge.src = imgUrl;
+  currentScale = 1;
+  badge.style.transform = 'scale(1)';
+  screen.style.display = 'block';
+
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+    video.srcObject = stream;
+  } catch (e) {
+    alert('カメラの許可をオンにしてください');
+  }
+}
+
+function closeAR() {
+  const video = document.getElementById('camera-feed');
+  if (video.srcObject) {
+    video.srcObject.getTracks().forEach(t => t.stop());
+  }
+  document.getElementById('ar-screen').style.display = 'none';
+}
+
+function changeSize(factor) {
+  currentScale *= factor;
+  document.getElementById('ar-badge').style.transform = `scale(${currentScale})`;
+}
+
+const arBadge = document.getElementById('ar-badge');
+arBadge.addEventListener('touchmove', function(e) {
+  const touch = e.touches[0];
+  arBadge.style.left = (touch.clientX - 65) + 'px';
+  arBadge.style.top = (touch.clientY - 65) + 'px';
+});
+
+render();
+</script>
+</body>
+</html>
+
